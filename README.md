@@ -70,7 +70,7 @@ Backend, in `backend/.env`:
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `DATABASE_URL` | yes | — | e.g. `file:./dev.db` |
-| `JWT_SECRET` | yes | falls back to `dev-secret` if missing | signs and verifies JWTs |
+| `JWT_SECRET` | yes | — | signs and verifies JWTs; the server refuses to start if it is missing |
 | `PORT` | no | 4000 | |
 
 Frontend has no required env vars for dev — `/api` requests are proxied to `http://localhost:4000` via `vite.config.ts`.
@@ -178,4 +178,4 @@ JSON in, JSON out. "Protected" = needs `Authorization: Bearer <token>`.
 - Ownership is checked by comparing `event.organizerId` to the token's `userId` before edit/delete.
 - All write endpoints validate input with Zod before hitting the database.
 - No refresh tokens or token revocation — a stolen token stays valid for its full 7-day lifetime.
-- `backend/.env` (including `JWT_SECRET`) is currently committed to the repo, and `.gitignore` only excludes `.env.local`. Fine for a school project running locally, but not something to carry over if this ever gets deployed somewhere real.
+- `backend/.env` is not tracked by git (see `.gitignore`); use `backend/.env.example` as a template and generate your own `JWT_SECRET`. The previous secret was committed earlier and remains in git history, so it must be treated as compromised.
