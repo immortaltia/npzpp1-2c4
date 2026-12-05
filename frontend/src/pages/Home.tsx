@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api/client";
+import { api, getErrorMessage } from "../api/client";
 import { EventCard } from "../components/EventCard";
 import { EventItem } from "../types";
 import "./Home.scss";
@@ -17,6 +17,7 @@ const CATEGORIES = [
 export function Home() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [mode, setMode] = useState("");
@@ -30,11 +31,26 @@ export function Home() {
   }, [search, category, mode]);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
+    setError("");
     api
       .get<EventItem[]>(`/events${query ? `?${query}` : ""}`)
-      .then(setEvents)
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!cancelled) setEvents(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setEvents([]);
+          setError(getErrorMessage(err, "Could not load events"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [query]);
 
   return (
@@ -76,7 +92,8 @@ export function Home() {
 
       <section className="container home__list">
         {loading && <p className="home__status">Loading events…</p>}
-        {!loading && events.length === 0 && (
+        {!loading && error && <p className="home__status">{error}</p>}
+        {!loading && !error && events.length === 0 && (
           <p className="home__status">
             No events match yet. Be the first to host one.
           </p>

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, getErrorMessage } from "../api/client";
 import { EventItem } from "../types";
 import "./EventForm.scss";
 
@@ -46,23 +46,29 @@ export function EventForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!id) return;
-    api.get<EventItem>(`/events/${id}`).then((event) => {
-      setForm({
-        title: event.title,
-        description: event.description,
-        category: event.category,
-        startDate: toLocalInput(event.startDate),
-        location: event.location,
-        isOnline: event.isOnline,
-        onlineUrl: event.onlineUrl ?? "",
-        coverImage: event.coverImage ?? "",
-        tags: event.tags,
-      });
-      setLoading(false);
-    });
+    setLoading(true);
+    setLoadError("");
+    api
+      .get<EventItem>(`/events/${id}`)
+      .then((event) => {
+        setForm({
+          title: event.title,
+          description: event.description,
+          category: event.category,
+          startDate: toLocalInput(event.startDate),
+          location: event.location,
+          isOnline: event.isOnline,
+          onlineUrl: event.onlineUrl ?? "",
+          coverImage: event.coverImage ?? "",
+          tags: event.tags,
+        });
+      })
+      .catch((err) => setLoadError(getErrorMessage(err, "Could not load event")))
+      .finally(() => setLoading(false));
   }, [id]);
 
   function toLocalInput(iso: string): string {
@@ -81,22 +87,27 @@ export function EventForm() {
     setError("");
     setSubmitting(true);
 
-    const payload = {
-      title: form.title,
-      description: form.description,
-      category: form.category,
-      startDate: new Date(form.startDate).toISOString(),
-      location: form.location,
-      isOnline: form.isOnline,
-      onlineUrl: form.onlineUrl || undefined,
-      coverImage: form.coverImage || undefined,
-      tags: form.tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-    };
-
     try {
+      const startDate = new Date(form.startDate);
+      if (Number.isNaN(startDate.getTime())) {
+        throw new Error("Enter a valid date and time");
+      }
+
+      const payload = {
+        title: form.title,
+        description: form.description,
+        category: form.category,
+        startDate: startDate.toISOString(),
+        location: form.location,
+        isOnline: form.isOnline,
+        onlineUrl: form.onlineUrl || undefined,
+        coverImage: form.coverImage || undefined,
+        tags: form.tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
+      };
+
       if (isEdit) {
         const updated = await api.put<EventItem>(`/events/${id}`, payload);
         navigate(`/events/${updated.id}`);
@@ -113,6 +124,17 @@ export function EventForm() {
 
   if (loading) {
     return <div className="page container">Loading…</div>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="page container">
+        <p className="error-text">{loadError}</p>
+        <Link to="/dashboard" className="btn btn-outline">
+          Back to dashboard
+        </Link>
+      </div>
+    );
   }
 
   return (

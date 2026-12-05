@@ -1,7 +1,27 @@
 const BASE_URL = "/api";
+const TOKEN_KEY = "gather_token";
+
+export const UNAUTHORIZED_EVENT = "gather:unauthorized";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function getErrorMessage(
+  err: unknown,
+  fallback = "Something went wrong"
+): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
 
 function getToken(): string | null {
-  return localStorage.getItem("gather_token");
+  return localStorage.getItem(TOKEN_KEY);
 }
 
 async function request<T>(
@@ -17,7 +37,15 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  } catch {
+    throw new ApiError(
+      "Cannot reach the server. Check your connection and try again.",
+      0
+    );
+  }
 
   if (res.status === 204) {
     return undefined as T;
@@ -26,7 +54,13 @@ async function request<T>(
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
-    throw new Error(data?.error || "Something went wrong");
+    const isCredentialCheck =
+      path.startsWith("/auth/login") || path.startsWith("/auth/register");
+    if (res.status === 401 && token && !isCredentialCheck) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+    throw new ApiError(data?.error || "Something went wrong", res.status);
   }
 
   return data as T;

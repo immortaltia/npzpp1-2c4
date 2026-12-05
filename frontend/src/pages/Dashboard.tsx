@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
+import { api, getErrorMessage } from "../api/client";
 import { EventItem, RsvpWithEvent } from "../types";
 import "./Dashboard.scss";
 
@@ -8,20 +8,40 @@ export function Dashboard() {
   const [myEvents, setMyEvents] = useState<EventItem[]>([]);
   const [myRsvps, setMyRsvps] = useState<RsvpWithEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
+    setError("");
     Promise.all([
       api.get<EventItem[]>("/users/me/events"),
       api.get<RsvpWithEvent[]>("/users/me/rsvps"),
-    ]).then(([events, rsvps]) => {
-      setMyEvents(events);
-      setMyRsvps(rsvps);
-      setLoading(false);
-    });
+    ])
+      .then(([events, rsvps]) => {
+        setMyEvents(events);
+        setMyRsvps(rsvps);
+      })
+      .catch((err) => setError(getErrorMessage(err, "Could not load dashboard")))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    load();
   }, []);
 
   if (loading) {
     return <div className="page container">Loading…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="page container">
+        <p className="error-text">{error}</p>
+        <button className="btn btn-outline" onClick={load}>
+          Try again
+        </button>
+      </div>
+    );
   }
 
   return (

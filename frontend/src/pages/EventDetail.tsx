@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, ApiError, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Attendee, EventItem, Review, Rsvp, RsvpStatus } from "../types";
 import "./EventDetail.scss";
@@ -22,6 +22,11 @@ export function EventDetail() {
   const [myRsvp, setMyRsvp] = useState<Rsvp | null>(null);
   const [loading, setLoading] = useState(true);
   const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [loadError, setLoadError] = useState<{
+    message: string;
+    notFound: boolean;
+  } | null>(null);
+  const [actionError, setActionError] = useState("");
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -35,22 +40,31 @@ export function EventDetail() {
 
   async function load() {
     setLoading(true);
-    const [eventData, attendeeData, reviewData] = await Promise.all([
-      api.get<EventItem>(`/events/${id}`),
-      api.get<Attendee[]>(`/events/${id}/attendees`),
-      api.get<Review[]>(`/events/${id}/reviews`),
-    ]);
-    setEvent(eventData);
-    setAttendees(attendeeData);
-    setReviews(reviewData);
+    setLoadError(null);
+    try {
+      const [eventData, attendeeData, reviewData] = await Promise.all([
+        api.get<EventItem>(`/events/${id}`),
+        api.get<Attendee[]>(`/events/${id}/attendees`),
+        api.get<Review[]>(`/events/${id}/reviews`),
+      ]);
+      setEvent(eventData);
+      setAttendees(attendeeData);
+      setReviews(reviewData);
 
-    if (user) {
-      const rsvp = await api.get<Rsvp | null>(`/events/${id}/rsvp/me`);
-      setMyRsvp(rsvp);
-    } else {
-      setMyRsvp(null);
+      if (user) {
+        const rsvp = await api.get<Rsvp | null>(`/events/${id}/rsvp/me`);
+        setMyRsvp(rsvp);
+      } else {
+        setMyRsvp(null);
+      }
+    } catch (err) {
+      setLoadError({
+        message: getErrorMessage(err, "Could not load event"),
+        notFound: err instanceof ApiError && err.status === 404,
+      });
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   async function handleRsvp(status: RsvpStatus) {
@@ -59,6 +73,7 @@ export function EventDetail() {
       return;
     }
     setRsvpBusy(true);
+    setActionError("");
     try {
       const rsvp = await api.post<Rsvp>(`/events/${id}/rsvp`, { status });
       setMyRsvp(rsvp);
@@ -68,6 +83,8 @@ export function EventDetail() {
       ]);
       setAttendees(attendeeData);
       setEvent(eventData);
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Could not update your RSVP"));
     } finally {
       setRsvpBusy(false);
     }
@@ -76,8 +93,13 @@ export function EventDetail() {
   async function handleDelete() {
     if (!event) return;
     if (!confirm("Cancel and delete this event permanently?")) return;
-    await api.delete(`/events/${event.id}`);
-    navigate("/dashboard");
+    setActionError("");
+    try {
+      await api.delete(`/events/${event.id}`);
+      navigate("/dashboard");
+    } catch (err) {
+      setActionError(getErrorMessage(err, "Could not delete the event"));
+    }
   }
 
   async function handleReviewSubmit(e: FormEvent) {
@@ -99,8 +121,29 @@ export function EventDetail() {
     }
   }
 
-  if (loading || !event) {
+  if (loading) {
     return <div className="page container">Loading…</div>;
+  }
+
+  if (loadError || !event) {
+    return (
+      <div className="page container">
+        <p className="error-text">
+          {loadError?.notFound
+            ? "Event not found."
+            : loadError?.message ?? "Could not load event."}
+        </p>
+        {loadError?.notFound ? (
+          <Link to="/" className="btn btn-outline">
+            Back to events
+          </Link>
+        ) : (
+          <button className="btn btn-outline" onClick={load}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
   }
 
   const isOwner = user?.id === event.organizerId;
@@ -175,6 +218,8 @@ export function EventDetail() {
           ))}
         </div>
       )}
+
+      {actionError && <p className="error-text">{actionError}</p>}
 
       <div className="event-detail__body">
         <section className="event-detail__description">
