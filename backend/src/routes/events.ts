@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
 import { optionalAuth, requireAuth } from "../middleware/auth";
+import { stripOnlineUrl } from "../utils/onlineUrl";
 
 const router = Router();
 
@@ -55,10 +56,10 @@ router.get("/", async (req, res) => {
     },
   });
 
-  res.json(events);
+  res.json(events.map(stripOnlineUrl));
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuth, async (req, res) => {
   const event = await prisma.event.findUnique({
     where: { id: req.params.id },
     include: {
@@ -69,7 +70,22 @@ router.get("/:id", async (req, res) => {
   if (!event) {
     return res.status(404).json({ error: "Event not found" });
   }
-  res.json(event);
+
+  let canSeeOnlineUrl = false;
+  if (req.auth) {
+    if (event.organizerId === req.auth.userId) {
+      canSeeOnlineUrl = true;
+    } else {
+      const rsvp = await prisma.rsvp.findUnique({
+        where: {
+          userId_eventId: { userId: req.auth.userId, eventId: event.id },
+        },
+      });
+      canSeeOnlineUrl = rsvp?.status === "GOING";
+    }
+  }
+
+  res.json(canSeeOnlineUrl ? event : stripOnlineUrl(event));
 });
 
 router.post("/", requireAuth, async (req, res) => {

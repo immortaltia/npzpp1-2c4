@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
+import { stripOnlineUrl } from "../utils/onlineUrl";
 
 const router = Router();
 
@@ -23,7 +24,14 @@ router.get("/me/rsvps", requireAuth, async (req, res) => {
       },
     },
   });
-  res.json(rsvps);
+  const userId = req.auth!.userId;
+  res.json(
+    rsvps.map((rsvp) =>
+      rsvp.status === "GOING" || rsvp.event.organizerId === userId
+        ? rsvp
+        : { ...rsvp, event: stripOnlineUrl(rsvp.event) }
+    )
+  );
 });
 
 export default router;

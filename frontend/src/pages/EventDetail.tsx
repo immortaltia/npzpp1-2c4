@@ -62,8 +62,12 @@ export function EventDetail() {
     try {
       const rsvp = await api.post<Rsvp>(`/events/${id}/rsvp`, { status });
       setMyRsvp(rsvp);
-      const attendeeData = await api.get<Attendee[]>(`/events/${id}/attendees`);
+      const [attendeeData, eventData] = await Promise.all([
+        api.get<Attendee[]>(`/events/${id}/attendees`),
+        api.get<EventItem>(`/events/${id}`),
+      ]);
       setAttendees(attendeeData);
+      setEvent(eventData);
     } finally {
       setRsvpBusy(false);
     }
