@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client";
 import { EventItem } from "../types";
+import { isHttpUrl } from "../utils/url";
 import "./EventForm.scss";
 
 const CATEGORIES = [
@@ -93,6 +94,15 @@ export function EventForm() {
         throw new Error("Enter a valid date and time");
       }
 
+      const onlineUrl = form.onlineUrl.trim();
+      const coverImage = form.coverImage.trim();
+      if (onlineUrl && !isHttpUrl(onlineUrl)) {
+        throw new Error("Online link must start with http:// or https://");
+      }
+      if (coverImage && !isHttpUrl(coverImage)) {
+        throw new Error("Cover image URL must start with http:// or https://");
+      }
+
       const payload = {
         title: form.title,
         description: form.description,
@@ -100,8 +110,8 @@ export function EventForm() {
         startDate: startDate.toISOString(),
         location: form.location,
         isOnline: form.isOnline,
-        onlineUrl: form.onlineUrl || undefined,
-        coverImage: form.coverImage || undefined,
+        onlineUrl: onlineUrl || undefined,
+        coverImage: coverImage || undefined,
         tags: form.tags
           .split(",")
           .map((t) => t.trim())

@@ -4,16 +4,18 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../db";
 import { JWT_SECRET, requireAuth } from "../middleware/auth";
+import { loginLimiter, registerLimiter } from "../middleware/rateLimit";
+import { asyncHandler } from "../utils/asyncHandler";
 
 const router = Router();
 
 const registerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(8),
   name: z.string().min(1),
 });
 
-router.post("/register", async (req, res) => {
+router.post("/register", registerLimiter, asyncHandler(async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -38,14 +40,14 @@ router.post("/register", async (req, res) => {
     token,
     user: { id: user.id, email: user.email, name: user.name },
   });
-});
+}));
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -70,9 +72,9 @@ router.post("/login", async (req, res) => {
     token,
     user: { id: user.id, email: user.email, name: user.name },
   });
-});
+}));
 
-router.get("/me", requireAuth, async (req, res) => {
+router.get("/me", requireAuth, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.auth!.userId },
   });
@@ -84,6 +86,6 @@ router.get("/me", requireAuth, async (req, res) => {
     email: user.email,
     name: user.name,
   });
-});
+}));
 
 export default router;

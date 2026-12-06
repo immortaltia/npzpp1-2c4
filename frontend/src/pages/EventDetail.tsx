@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, getErrorMessage } from "../api/client";
+import { isHttpUrl } from "../utils/url";
 import { useAuth } from "../context/AuthContext";
 import { Attendee, EventItem, Review, Rsvp, RsvpStatus } from "../types";
 import "./EventDetail.scss";
@@ -226,7 +227,7 @@ export function EventDetail() {
           <h2>About this event</h2>
           <p>{event.description}</p>
 
-          {event.isOnline && event.onlineUrl && (isOwner || myRsvp?.status === "GOING") && (
+          {event.isOnline && event.onlineUrl && isHttpUrl(event.onlineUrl) && (isOwner || myRsvp?.status === "GOING") && (
             <p className="event-detail__link">
               Join link: <a href={event.onlineUrl}>{event.onlineUrl}</a>
             </p>

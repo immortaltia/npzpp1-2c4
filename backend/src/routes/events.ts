@@ -2,27 +2,40 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
 import { optionalAuth, requireAuth } from "../middleware/auth";
+import { asyncHandler } from "../utils/asyncHandler";
 import { stripOnlineUrl } from "../utils/onlineUrl";
+import { httpUrl, validDate } from "../utils/validation";
 
 const router = Router();
 
 const eventInputSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
-  coverImage: z.string().optional(),
-  startDate: z.string(),
+  coverImage: httpUrl.optional(),
+  startDate: validDate("Invalid start date"),
   location: z.string().optional(),
   isOnline: z.boolean().optional(),
-  onlineUrl: z.string().optional(),
+  onlineUrl: httpUrl.optional(),
   category: z.string().min(1),
   tags: z.array(z.string()).optional(),
 });
 
-router.get("/", async (req, res) => {
-  const { search, category, from, to, mode } = req.query as Record<
-    string,
-    string | undefined
-  >;
+const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
+
+const listQuerySchema = z.object({
+  search: z.string().optional(),
+  category: z.string().optional(),
+  mode: z.string().optional(),
+  from: z.preprocess(emptyToUndefined, validDate("Invalid 'from' date").optional()),
+  to: z.preprocess(emptyToUndefined, validDate("Invalid 'to' date").optional()),
+});
+
+router.get("/", asyncHandler(async (req, res) => {
+  const parsedQuery = listQuerySchema.safeParse(req.query);
+  if (!parsedQuery.success) {
+    return res.status(400).json({ error: parsedQuery.error.issues[0].message });
+  }
+  const { search, category, from, to, mode } = parsedQuery.data;
 
   const where: any = {};
 
@@ -57,9 +70,9 @@ router.get("/", async (req, res) => {
   });
 
   res.json(events.map(stripOnlineUrl));
-});
+}));
 
-router.get("/:id", optionalAuth, async (req, res) => {
+router.get("/:id", optionalAuth, asyncHandler(async (req, res) => {
   const event = await prisma.event.findUnique({
     where: { id: req.params.id },
     include: {
@@ -86,9 +99,9 @@ router.get("/:id", optionalAuth, async (req, res) => {
   }
 
   res.json(canSeeOnlineUrl ? event : stripOnlineUrl(event));
-});
+}));
 
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, asyncHandler(async (req, res) => {
   const parsed = eventInputSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -111,9 +124,9 @@ router.post("/", requireAuth, async (req, res) => {
   });
 
   res.status(201).json(event);
-});
+}));
 
-router.put("/:id", requireAuth, async (req, res) => {
+router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
   const event = await prisma.event.findUnique({ where: { id: req.params.id } });
   if (!event) {
     return res.status(404).json({ error: "Event not found" });
@@ -144,9 +157,9 @@ router.put("/:id", requireAuth, async (req, res) => {
   });
 
   res.json(updated);
-});
+}));
 
-router.delete("/:id", requireAuth, async (req, res) => {
+router.delete("/:id", requireAuth, asyncHandler(async (req, res) => {
   const event = await prisma.event.findUnique({ where: { id: req.params.id } });
   if (!event) {
     return res.status(404).json({ error: "Event not found" });
@@ -160,13 +173,13 @@ router.delete("/:id", requireAuth, async (req, res) => {
   await prisma.event.delete({ where: { id: event.id } });
 
   res.status(204).send();
-});
+}));
 
 const rsvpSchema = z.object({
   status: z.enum(["GOING", "INTERESTED", "NOT_GOING"]),
 });
 
-router.post("/:id/rsvp", requireAuth, async (req, res) => {
+router.post("/:id/rsvp", requireAuth, asyncHandler(async (req, res) => {
   const parsed = rsvpSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -189,40 +202,40 @@ router.post("/:id/rsvp", requireAuth, async (req, res) => {
   });
 
   res.json(rsvp);
-});
+}));
 
-router.get("/:id/rsvp/me", requireAuth, async (req, res) => {
+router.get("/:id/rsvp/me", requireAuth, asyncHandler(async (req, res) => {
   const rsvp = await prisma.rsvp.findUnique({
     where: {
       userId_eventId: { userId: req.auth!.userId, eventId: req.params.id },
     },
   });
   res.json(rsvp);
-});
+}));
 
-router.get("/:id/attendees", async (req, res) => {
+router.get("/:id/attendees", asyncHandler(async (req, res) => {
   const attendees = await prisma.rsvp.findMany({
     where: { eventId: req.params.id, status: "GOING" },
     include: { user: { select: { id: true, name: true } } },
   });
   res.json(attendees);
-});
+}));
 
 const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().min(1),
 });
 
-router.get("/:id/reviews", async (req, res) => {
+router.get("/:id/reviews", asyncHandler(async (req, res) => {
   const reviews = await prisma.review.findMany({
     where: { eventId: req.params.id },
     orderBy: { createdAt: "desc" },
     include: { user: { select: { id: true, name: true } } },
   });
   res.json(reviews);
-});
+}));
 
-router.post("/:id/reviews", requireAuth, async (req, res) => {
+router.post("/:id/reviews", requireAuth, asyncHandler(async (req, res) => {
   const parsed = reviewSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -243,6 +256,6 @@ router.post("/:id/reviews", requireAuth, async (req, res) => {
   });
 
   res.status(201).json(review);
-});
+}));
 
 export default router;
