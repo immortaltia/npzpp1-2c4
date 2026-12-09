@@ -2,12 +2,15 @@ import rateLimit from "express-rate-limit";
 
 const message = { error: "Too many attempts. Please try again later." };
 
+const skip = () => process.env.RATE_LIMIT_DISABLED === "true";
+
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skipSuccessfulRequests: true,
+  skip,
   message,
 });
 
@@ -16,5 +19,6 @@ export const registerLimiter = rateLimit({
   limit: 10,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  skip,
   message,
 });

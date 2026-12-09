@@ -6,3 +6,5 @@ backend/prisma/dev.db
 .env.*
 !.env.example
 *.log
+backend/prisma/test.db
+backend/prisma/test.db-journal

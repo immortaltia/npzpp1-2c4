@@ -39,7 +39,8 @@ backend/
     schema.prisma        User, Event, Rsvp, Review models
     migrations/
   src/
-    index.ts             mounts routers, starts the server
+    index.ts             starts the server
+    app.ts               createApp(): helmet, CORS, routers, error handler
     db.ts                Prisma client
     types.ts             AuthPayload type, Express Request augmentation
     middleware/auth.ts    requireAuth / optionalAuth
@@ -72,6 +73,7 @@ Backend, in `backend/.env`:
 | `DATABASE_URL` | yes | — | e.g. `file:./dev.db` |
 | `JWT_SECRET` | yes | — | signs and verifies JWTs; the server refuses to start if it is missing |
 | `PORT` | no | 4000 | |
+| `CORS_ORIGINS` | no | `http://localhost:5173` | comma-separated list of origins allowed by CORS |
 
 Frontend has no required env vars for dev — `/api` requests are proxied to `http://localhost:4000` via `vite.config.ts`.
 
@@ -98,6 +100,15 @@ npm run dev
 ```
 
 Runs on http://localhost:5173, proxying API calls to the backend.
+
+Tests (Vitest + Supertest, separate SQLite database `backend/prisma/test.db`, created and removed automatically):
+
+```bash
+cd backend
+npx prisma generate
+npm test
+npm run test:coverage
+```
 
 Build for production:
 
