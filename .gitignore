@@ -8,3 +8,4 @@ backend/prisma/dev.db
 *.log
 backend/prisma/test.db
 backend/prisma/test.db-journal
+backend/coverage

@@ -288,3 +288,34 @@ describe("DELETE /api/events/:id", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("going counter (_count.rsvps)", () => {
+  it("counts only GOING rsvps in the list and in the event details", async () => {
+    const organizer = await createUser();
+    const going = await createUser();
+    const interested = await createUser();
+    const notGoing = await createUser();
+    const event = await createEvent(organizer.user.id);
+    await createRsvp(going.user.id, event.id, "GOING");
+    await createRsvp(interested.user.id, event.id, "INTERESTED");
+    await createRsvp(notGoing.user.id, event.id, "NOT_GOING");
+
+    const list = await api().get("/api/events");
+    expect(list.status).toBe(200);
+    expect(list.body[0]._count.rsvps).toBe(1);
+
+    const details = await api().get(`/api/events/${event.id}`);
+    expect(details.status).toBe(200);
+    expect(details.body._count.rsvps).toBe(1);
+  });
+
+  it("shows 0 when nobody is going", async () => {
+    const organizer = await createUser();
+    const guest = await createUser();
+    const event = await createEvent(organizer.user.id);
+    await createRsvp(guest.user.id, event.id, "INTERESTED");
+
+    const list = await api().get("/api/events");
+    expect(list.body[0]._count.rsvps).toBe(0);
+  });
+});

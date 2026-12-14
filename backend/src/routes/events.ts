@@ -65,7 +65,10 @@ router.get("/", asyncHandler(async (req, res) => {
     orderBy: { startDate: "asc" },
     include: {
       organizer: { select: { id: true, name: true } },
-      _count: { select: { rsvps: true, reviews: true } },
+      // _count.rsvps тут рахує лише GOING (лічильник «N going» на картці, T-10)
+      _count: {
+        select: { rsvps: { where: { status: "GOING" } }, reviews: true },
+      },
     },
   });
 
@@ -77,7 +80,7 @@ router.get("/:id", optionalAuth, asyncHandler(async (req, res) => {
     where: { id: req.params.id },
     include: {
       organizer: { select: { id: true, name: true } },
-      _count: { select: { rsvps: true } },
+      _count: { select: { rsvps: { where: { status: "GOING" } } } },
     },
   });
   if (!event) {
@@ -168,9 +171,11 @@ router.delete("/:id", requireAuth, asyncHandler(async (req, res) => {
     return res.status(403).json({ error: "Only the organizer can delete this event" });
   }
 
-  await prisma.review.deleteMany({ where: { eventId: event.id } });
-  await prisma.rsvp.deleteMany({ where: { eventId: event.id } });
-  await prisma.event.delete({ where: { id: event.id } });
+  await prisma.$transaction([
+    prisma.review.deleteMany({ where: { eventId: event.id } }),
+    prisma.rsvp.deleteMany({ where: { eventId: event.id } }),
+    prisma.event.delete({ where: { id: event.id } }),
+  ]);
 
   res.status(204).send();
 }));
