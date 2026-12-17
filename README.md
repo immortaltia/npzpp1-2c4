@@ -48,15 +48,17 @@ backend/
       auth.ts             register, login, /me
       events.ts           CRUD, rsvp, attendees, reviews
       users.ts            current user's events and rsvps
+    utils/searchText.ts   search text normalisation and startup backfill
 
 frontend/
   src/
     App.tsx               routes
     api/client.ts          fetch wrapper with auth header
     context/AuthContext.tsx
-    components/            Header, EventCard, ProtectedRoute
+    components/            Header, EventCard, Pagination, ProtectedRoute
+    hooks/useDebouncedValue.ts
     pages/
-      Home.tsx             listing + filters
+      Home.tsx             listing + filters + pagination
       EventDetail.tsx      single event, rsvp, reviews
       EventForm.tsx        create/edit event
       Dashboard.tsx        "my events" / "my rsvps"
@@ -135,7 +137,7 @@ Logging out just removes the token client-side. There's no refresh token and no 
 From `backend/prisma/schema.prisma`:
 
 - **User** — email, password hash, name. Organizes events, has rsvps and reviews.
-- **Event** — title, description, optional cover image, startDate, location, isOnline/onlineUrl, category, tags (stored as a comma-separated string, not a real array). Belongs to one organizer.
+- **Event** — title, description, optional cover image, startDate, location, isOnline/onlineUrl, category, tags (stored as a comma-separated string, not a real array), and an internal `searchText` column (lowercased title, description and tags) used for case-insensitive search and never returned by the API. Belongs to one organizer.
 - **Rsvp** — status is `GOING`, `INTERESTED`, or `NOT_GOING`. One per user per event (upsert on repeat calls).
 - **Review** — rating 1–5 plus a comment, tied to a user and an event. One review per user per event.
 
@@ -153,7 +155,7 @@ JSON in, JSON out. "Protected" = needs `Authorization: Bearer <token>`.
 
 ### Events
 
-**GET /api/events** — public listing, sorted by startDate ascending. Query params: `search` (title/description/tags), `category`, `mode` (`online`/`offline`), `from`/`to` (date range). Includes organizer name and rsvp/review counts.
+**GET /api/events** — public paginated listing, sorted by startDate ascending (ties by id). Query params: `search` (title/description/tags, case-insensitive including Cyrillic), `category`, `mode` (`online`/`offline`), `from`/`to` (date range), `page` (default 1) and `limit` (default 12, max 50). Invalid `page`/`limit` give `400`. Returns `{ items, total, page, limit, totalPages }`; each item includes organizer name and rsvp/review counts.
 
 **GET /api/events/:id** — public, single event with organizer info. `404` if not found.
 
@@ -188,5 +190,6 @@ JSON in, JSON out. "Protected" = needs `Authorization: Bearer <token>`.
 - Passwords are hashed with bcryptjs (cost 10) before storage — plain text is never saved.
 - Ownership is checked by comparing `event.organizerId` to the token's `userId` before edit/delete.
 - All write endpoints validate input with Zod before hitting the database.
+- Search runs `LIKE %term%` on `searchText`, so it cannot use an index and scans the table; fine for SQLite-sized data. Events that predate the `searchText` column are indexed automatically when the server starts.
 - No refresh tokens or token revocation — a stolen token stays valid for its full 7-day lifetime.
 - `backend/.env` is not tracked by git (see `.gitignore`); use `backend/.env.example` as a template and generate your own `JWT_SECRET`. The previous secret was committed earlier and remains in git history, so it must be treated as compromised.

@@ -1,0 +1,26 @@
+@use "../styles/tokens" as *;
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 0 8px;
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+
+    &:hover {
+      background: transparent;
+      color: $forest-dark;
+    }
+  }
+
+  &__status {
+    color: $muted;
+    font-size: 15px;
+    min-width: 110px;
+    text-align: center;
+  }
+}

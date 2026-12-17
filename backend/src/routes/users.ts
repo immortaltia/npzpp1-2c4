@@ -3,6 +3,7 @@ import { prisma } from "../db";
 import { requireAuth } from "../middleware/auth";
 import { asyncHandler } from "../utils/asyncHandler";
 import { stripOnlineUrl } from "../utils/onlineUrl";
+import { omitSearchText } from "../utils/searchText";
 
 const router = Router();
 
@@ -12,7 +13,7 @@ router.get("/me/events", requireAuth, asyncHandler(async (req, res) => {
     orderBy: { startDate: "asc" },
     include: { _count: { select: { rsvps: true, reviews: true } } },
   });
-  res.json(events);
+  res.json(events.map((event) => omitSearchText(event)));
 }));
 
 router.get("/me/rsvps", requireAuth, asyncHandler(async (req, res) => {
@@ -27,11 +28,13 @@ router.get("/me/rsvps", requireAuth, asyncHandler(async (req, res) => {
   });
   const userId = req.auth!.userId;
   res.json(
-    rsvps.map((rsvp) =>
-      rsvp.status === "GOING" || rsvp.event.organizerId === userId
-        ? rsvp
-        : { ...rsvp, event: stripOnlineUrl(rsvp.event) }
-    )
+    rsvps.map((rsvp) => {
+      const event =
+        rsvp.status === "GOING" || rsvp.event.organizerId === userId
+          ? rsvp.event
+          : stripOnlineUrl(rsvp.event);
+      return { ...rsvp, event: omitSearchText(event) };
+    })
   );
 }));
 

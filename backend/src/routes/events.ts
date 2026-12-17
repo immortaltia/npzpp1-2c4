@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { optionalAuth, requireAuth } from "../middleware/auth";
 import { asyncHandler } from "../utils/asyncHandler";
 import { stripOnlineUrl } from "../utils/onlineUrl";
+import { buildSearchText, normalizeSearchTerm, omitSearchText } from "../utils/searchText";
 import { httpUrl, validDate } from "../utils/validation";
 
 const router = Router();
@@ -21,6 +22,9 @@ const eventInputSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+const DEFAULT_PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 50;
+
 const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
 
 const listQuerySchema = z.object({
@@ -29,6 +33,23 @@ const listQuerySchema = z.object({
   mode: z.string().optional(),
   from: z.preprocess(emptyToUndefined, validDate("Invalid 'from' date").optional()),
   to: z.preprocess(emptyToUndefined, validDate("Invalid 'to' date").optional()),
+  page: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ invalid_type_error: "Invalid 'page'" })
+      .int("Invalid 'page'")
+      .min(1, "Invalid 'page'")
+      .default(1)
+  ),
+  limit: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ invalid_type_error: "Invalid 'limit'" })
+      .int("Invalid 'limit'")
+      .min(1, "Invalid 'limit'")
+      .max(MAX_PAGE_SIZE, `'limit' must be at most ${MAX_PAGE_SIZE}`)
+      .default(DEFAULT_PAGE_SIZE)
+  ),
 });
 
 router.get("/", asyncHandler(async (req, res) => {
@@ -36,16 +57,13 @@ router.get("/", asyncHandler(async (req, res) => {
   if (!parsedQuery.success) {
     return res.status(400).json({ error: parsedQuery.error.issues[0].message });
   }
-  const { search, category, from, to, mode } = parsedQuery.data;
+  const { search, category, from, to, mode, page, limit } = parsedQuery.data;
 
   const where: any = {};
 
-  if (search) {
-    where.OR = [
-      { title: { contains: search } },
-      { description: { contains: search } },
-      { tags: { contains: search } },
-    ];
+  const searchTerm = search ? normalizeSearchTerm(search) : "";
+  if (searchTerm) {
+    where.searchText = { contains: searchTerm };
   }
   if (category) {
     where.category = category;
@@ -61,18 +79,29 @@ router.get("/", asyncHandler(async (req, res) => {
     if (to) where.startDate.lte = new Date(to);
   }
 
-  const events = await prisma.event.findMany({
-    where,
-    orderBy: { startDate: "asc" },
-    include: {
-      organizer: { select: { id: true, name: true } },
-      _count: {
-        select: { rsvps: { where: { status: "GOING" } }, reviews: true },
+  const [total, events] = await prisma.$transaction([
+    prisma.event.count({ where }),
+    prisma.event.findMany({
+      where,
+      orderBy: [{ startDate: "asc" }, { id: "asc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        organizer: { select: { id: true, name: true } },
+        _count: {
+          select: { rsvps: { where: { status: "GOING" } }, reviews: true },
+        },
       },
-    },
-  });
+    }),
+  ]);
 
-  res.json(events.map(stripOnlineUrl));
+  res.json({
+    items: events.map((event) => omitSearchText(stripOnlineUrl(event))),
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  });
 }));
 
 router.get("/:id", optionalAuth, asyncHandler(async (req, res) => {
@@ -101,7 +130,7 @@ router.get("/:id", optionalAuth, asyncHandler(async (req, res) => {
     }
   }
 
-  res.json(canSeeOnlineUrl ? event : stripOnlineUrl(event));
+  res.json(omitSearchText(canSeeOnlineUrl ? event : stripOnlineUrl(event)));
 }));
 
 router.post("/", requireAuth, asyncHandler(async (req, res) => {
@@ -110,6 +139,8 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
   const data = parsed.data;
+
+  const tags = (data.tags ?? []).join(",");
 
   const event = await prisma.event.create({
     data: {
@@ -121,12 +152,13 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       isOnline: data.isOnline ?? false,
       onlineUrl: data.onlineUrl,
       category: data.category,
-      tags: (data.tags ?? []).join(","),
+      tags,
+      searchText: buildSearchText({ title: data.title, description: data.description, tags }),
       organizerId: req.auth!.userId,
     },
   });
 
-  res.status(201).json(event);
+  res.status(201).json(omitSearchText(event));
 }));
 
 router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
@@ -144,9 +176,16 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
   }
   const data = parsed.data;
 
+  const nextTags = data.tags !== undefined ? data.tags.join(",") : event.tags;
+
   const updated = await prisma.event.update({
     where: { id: event.id },
     data: {
+      searchText: buildSearchText({
+        title: data.title ?? event.title,
+        description: data.description ?? event.description,
+        tags: nextTags,
+      }),
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.coverImage !== undefined && { coverImage: data.coverImage }),
@@ -155,11 +194,11 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
       ...(data.isOnline !== undefined && { isOnline: data.isOnline }),
       ...(data.onlineUrl !== undefined && { onlineUrl: data.onlineUrl }),
       ...(data.category !== undefined && { category: data.category }),
-      ...(data.tags !== undefined && { tags: data.tags.join(",") }),
+      ...(data.tags !== undefined && { tags: nextTags }),
     },
   });
 
-  res.json(updated);
+  res.json(omitSearchText(updated));
 }));
 
 router.delete("/:id", requireAuth, asyncHandler(async (req, res) => {

@@ -184,10 +184,10 @@ describe("GET /api/events filters", () => {
     });
 
     const tech = await api().get("/api/events").query({ category: "Tech" });
-    expect(tech.body.map((e: { title: string }) => e.title)).toEqual(["Early tech", "Late tech"]);
+    expect(tech.body.items.map((e: { title: string }) => e.title)).toEqual(["Early tech", "Late tech"]);
 
     const online = await api().get("/api/events").query({ mode: "online" });
-    expect(online.body.map((e: { title: string }) => e.title)).toEqual(["Online art"]);
+    expect(online.body.items.map((e: { title: string }) => e.title)).toEqual(["Online art"]);
   });
 
   it("rejects an invalid date filter", async () => {
@@ -302,7 +302,7 @@ describe("going counter (_count.rsvps)", () => {
 
     const list = await api().get("/api/events");
     expect(list.status).toBe(200);
-    expect(list.body[0]._count.rsvps).toBe(1);
+    expect(list.body.items[0]._count.rsvps).toBe(1);
 
     const details = await api().get(`/api/events/${event.id}`);
     expect(details.status).toBe(200);
@@ -316,6 +316,6 @@ describe("going counter (_count.rsvps)", () => {
     await createRsvp(guest.user.id, event.id, "INTERESTED");
 
     const list = await api().get("/api/events");
-    expect(list.body[0]._count.rsvps).toBe(0);
+    expect(list.body.items[0]._count.rsvps).toBe(0);
   });
 });

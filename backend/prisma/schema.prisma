@@ -30,6 +30,7 @@ model Event {
   onlineUrl   String?
   category    String
   tags        String   @default("")
+  searchText  String   @default("")
   createdAt   DateTime @default(now())
 
   organizerId String
@@ -37,6 +38,10 @@ model Event {
 
   rsvps   Rsvp[]
   reviews Review[]
+
+  @@index([startDate])
+  @@index([category])
+  @@index([organizerId])
 }
 
 model Rsvp {
@@ -50,6 +55,7 @@ model Rsvp {
   event   Event  @relation(fields: [eventId], references: [id])
 
   @@unique([userId, eventId])
+  @@index([eventId])
 }
 
 model Review {
@@ -64,4 +70,5 @@ model Review {
   event   Event  @relation(fields: [eventId], references: [id])
 
   @@unique([userId, eventId])
+  @@index([eventId])
 }

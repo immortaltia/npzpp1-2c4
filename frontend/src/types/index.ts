@@ -16,6 +16,14 @@ export interface EventCounts {
   reviews: number;
 }
 
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface EventItem {
   id: string;
   title: string;

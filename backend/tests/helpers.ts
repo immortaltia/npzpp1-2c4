@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/db";
+import { buildSearchText } from "../src/utils/searchText";
 
 export const app = createApp();
 
@@ -56,21 +57,21 @@ export async function createEvent(
     onlineUrl: string | null;
     category: string;
     tags: string;
+    searchText: string;
   }> = {}
 ) {
-  return prisma.event.create({
-    data: {
-      title: "Sample event",
-      description: "Sample description",
-      startDate: futureDate(),
-      location: "Kyiv",
-      isOnline: false,
-      category: "Tech",
-      tags: "",
-      organizerId,
-      ...overrides,
-    },
-  });
+  const data = {
+    title: "Sample event",
+    description: "Sample description",
+    startDate: futureDate(),
+    location: "Kyiv",
+    isOnline: false,
+    category: "Tech",
+    tags: "",
+    organizerId,
+    ...overrides,
+  };
+  return prisma.event.create({ data: { searchText: buildSearchText(data), ...data } });
 }
 
 export async function createRsvp(userId: string, eventId: string, status: "GOING" | "INTERESTED" | "NOT_GOING") {
