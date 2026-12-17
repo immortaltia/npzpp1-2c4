@@ -59,6 +59,7 @@ export interface Review {
   rating: number;
   comment: string;
   createdAt: string;
+  userId: string;
   user: {
     id: string;
     name: string;

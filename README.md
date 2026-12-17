@@ -137,7 +137,7 @@ From `backend/prisma/schema.prisma`:
 - **User** — email, password hash, name. Organizes events, has rsvps and reviews.
 - **Event** — title, description, optional cover image, startDate, location, isOnline/onlineUrl, category, tags (stored as a comma-separated string, not a real array). Belongs to one organizer.
 - **Rsvp** — status is `GOING`, `INTERESTED`, or `NOT_GOING`. One per user per event (upsert on repeat calls).
-- **Review** — rating 1–5 plus a comment, tied to a user and an event.
+- **Review** — rating 1–5 plus a comment, tied to a user and an event. One review per user per event.
 
 ## API reference
 
@@ -171,7 +171,7 @@ JSON in, JSON out. "Protected" = needs `Authorization: Bearer <token>`.
 
 **GET /api/events/:id/reviews** — public, newest first.
 
-**POST /api/events/:id/reviews** (protected) — `{ rating (1-5), comment }`.
+**POST /api/events/:id/reviews** (protected) — `{ rating (1-5), comment }`. `403` for the event's organizer, `400` before the event start date, `409` if the user already reviewed the event.
 
 ### Users
 

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -65,7 +66,6 @@ router.get("/", asyncHandler(async (req, res) => {
     orderBy: { startDate: "asc" },
     include: {
       organizer: { select: { id: true, name: true } },
-      // _count.rsvps тут рахує лише GOING (лічильник «N going» на картці, T-10)
       _count: {
         select: { rsvps: { where: { status: "GOING" } }, reviews: true },
       },
@@ -250,17 +250,39 @@ router.post("/:id/reviews", requireAuth, asyncHandler(async (req, res) => {
     return res.status(404).json({ error: "Event not found" });
   }
 
-  const review = await prisma.review.create({
-    data: {
-      rating: parsed.data.rating,
-      comment: parsed.data.comment,
-      userId: req.auth!.userId,
-      eventId: event.id,
-    },
-    include: { user: { select: { id: true, name: true } } },
-  });
+  const userId = req.auth!.userId;
 
-  res.status(201).json(review);
+  if (event.organizerId === userId) {
+    return res.status(403).json({ error: "Organizers cannot review their own event" });
+  }
+  if (event.startDate.getTime() > Date.now()) {
+    return res.status(400).json({ error: "Reviews can be left only after the event has started" });
+  }
+
+  const existing = await prisma.review.findUnique({
+    where: { userId_eventId: { userId, eventId: event.id } },
+  });
+  if (existing) {
+    return res.status(409).json({ error: "You have already reviewed this event" });
+  }
+
+  try {
+    const review = await prisma.review.create({
+      data: {
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+        userId,
+        eventId: event.id,
+      },
+      include: { user: { select: { id: true, name: true } } },
+    });
+    res.status(201).json(review);
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return res.status(409).json({ error: "You have already reviewed this event" });
+    }
+    throw err;
+  }
 }));
 
 export default router;

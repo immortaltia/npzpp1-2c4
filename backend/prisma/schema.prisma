@@ -62,4 +62,6 @@ model Review {
   user    User   @relation(fields: [userId], references: [id])
   eventId String
   event   Event  @relation(fields: [eventId], references: [id])
+
+  @@unique([userId, eventId])
 }

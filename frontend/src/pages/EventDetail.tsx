@@ -150,6 +150,17 @@ export function EventDetail() {
   const isOwner = user?.id === event.organizerId;
   const date = new Date(event.startDate);
   const tags = event.tags.split(",").filter(Boolean);
+  const eventStarted = date.getTime() <= Date.now();
+  const hasReviewed = !!user && reviews.some((r) => r.user.id === user.id);
+  const canReview = !!user && !isOwner && eventStarted && !hasReviewed;
+  let reviewNote = "";
+  if (user && !isOwner) {
+    if (hasReviewed) {
+      reviewNote = "You have already reviewed this event.";
+    } else if (!eventStarted) {
+      reviewNote = "Reviews open once the event has started.";
+    }
+  }
   const avgRating = reviews.length
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : null;
@@ -252,7 +263,9 @@ export function EventDetail() {
           Reviews{avgRating && <span> · {avgRating} / 5</span>}
         </h2>
 
-        {user && !isOwner && (
+        {reviewNote && <p className="event-detail__review-note">{reviewNote}</p>}
+
+        {canReview && (
           <form className="event-detail__review-form" onSubmit={handleReviewSubmit}>
             {reviewError && <p className="error-text">{reviewError}</p>}
             <div className="field">
