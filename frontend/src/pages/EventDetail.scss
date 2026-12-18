@@ -15,7 +15,7 @@
 
   &__category {
     font-family: $font-mono;
-    font-size: 12px;
+    font-size: 13px;
     color: $red-dark;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -24,6 +24,15 @@
   h1 {
     font-size: 36px;
     margin: 8px 0 14px;
+  }
+
+  &__cover {
+    display: block;
+    width: 100%;
+    max-height: 360px;
+    object-fit: cover;
+    border-radius: $radius;
+    margin-bottom: 24px;
   }
 
   &__meta {
@@ -49,7 +58,7 @@
     background: $marigold;
     color: $forest-dark;
     font-family: $font-mono;
-    font-size: 12px;
+    font-size: 13px;
     padding: 4px 10px;
     border-radius: 100px;
   }
@@ -179,7 +188,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: $bp-mobile) {
   .event-detail__body {
     grid-template-columns: 1fr;
   }

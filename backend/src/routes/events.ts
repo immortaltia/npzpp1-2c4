@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db";
 import { optionalAuth, requireAuth } from "../middleware/auth";
 import { asyncHandler } from "../utils/asyncHandler";
+import { isInPast, isSameMinute, resolveEventMode } from "../utils/eventRules";
 import { stripOnlineUrl } from "../utils/onlineUrl";
 import { buildSearchText, normalizeSearchTerm, omitSearchText } from "../utils/searchText";
 import { httpUrl, validDate } from "../utils/validation";
@@ -140,6 +141,20 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
   }
   const data = parsed.data;
 
+  const startDate = new Date(data.startDate);
+  if (isInPast(startDate)) {
+    return res.status(400).json({ error: "Start date must be in the future" });
+  }
+
+  const mode = resolveEventMode({
+    isOnline: data.isOnline ?? false,
+    location: data.location,
+    onlineUrl: data.onlineUrl,
+  });
+  if (!mode.ok) {
+    return res.status(400).json({ error: mode.error });
+  }
+
   const tags = (data.tags ?? []).join(",");
 
   const event = await prisma.event.create({
@@ -147,10 +162,10 @@ router.post("/", requireAuth, asyncHandler(async (req, res) => {
       title: data.title,
       description: data.description,
       coverImage: data.coverImage,
-      startDate: new Date(data.startDate),
-      location: data.location ?? "",
-      isOnline: data.isOnline ?? false,
-      onlineUrl: data.onlineUrl,
+      startDate,
+      location: mode.value.location,
+      isOnline: mode.value.isOnline,
+      onlineUrl: mode.value.onlineUrl,
       category: data.category,
       tags,
       searchText: buildSearchText({ title: data.title, description: data.description, tags }),
@@ -176,6 +191,30 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
   }
   const data = parsed.data;
 
+  let nextStartDate: Date | undefined;
+  if (data.startDate !== undefined) {
+    const requested = new Date(data.startDate);
+    if (!isSameMinute(requested, event.startDate)) {
+      if (isInPast(requested)) {
+        return res.status(400).json({ error: "Start date must be in the future" });
+      }
+      nextStartDate = requested;
+    }
+  }
+
+  let modeUpdate: { isOnline: boolean; location: string; onlineUrl: string | null } | undefined;
+  if (data.isOnline !== undefined || data.location !== undefined || data.onlineUrl !== undefined) {
+    const mode = resolveEventMode({
+      isOnline: data.isOnline ?? event.isOnline,
+      location: data.location ?? event.location,
+      onlineUrl: data.onlineUrl ?? event.onlineUrl,
+    });
+    if (!mode.ok) {
+      return res.status(400).json({ error: mode.error });
+    }
+    modeUpdate = mode.value;
+  }
+
   const nextTags = data.tags !== undefined ? data.tags.join(",") : event.tags;
 
   const updated = await prisma.event.update({
@@ -189,10 +228,8 @@ router.put("/:id", requireAuth, asyncHandler(async (req, res) => {
       ...(data.title !== undefined && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.coverImage !== undefined && { coverImage: data.coverImage }),
-      ...(data.startDate !== undefined && { startDate: new Date(data.startDate) }),
-      ...(data.location !== undefined && { location: data.location }),
-      ...(data.isOnline !== undefined && { isOnline: data.isOnline }),
-      ...(data.onlineUrl !== undefined && { onlineUrl: data.onlineUrl }),
+      ...(nextStartDate !== undefined && { startDate: nextStartDate }),
+      ...modeUpdate,
       ...(data.category !== undefined && { category: data.category }),
       ...(data.tags !== undefined && { tags: nextTags }),
     },

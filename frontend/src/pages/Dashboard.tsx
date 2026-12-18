@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client";
 import { EventItem, RsvpWithEvent } from "../types";
+import { formatShortDate } from "../utils/date";
 import "./Dashboard.scss";
 
 export function Dashboard() {
@@ -64,7 +65,7 @@ export function Dashboard() {
           {myEvents.map((event) => (
             <li key={event.id}>
               <Link to={`/events/${event.id}`}>{event.title}</Link>
-              <span>{new Date(event.startDate).toLocaleDateString()}</span>
+              <span>{formatShortDate(new Date(event.startDate))}</span>
               <span>{event._count.rsvps} RSVPs</span>
             </li>
           ))}
@@ -82,7 +83,7 @@ export function Dashboard() {
           {myRsvps.map((rsvp) => (
             <li key={rsvp.id}>
               <Link to={`/events/${rsvp.event.id}`}>{rsvp.event.title}</Link>
-              <span>{new Date(rsvp.event.startDate).toLocaleDateString()}</span>
+              <span>{formatShortDate(new Date(rsvp.event.startDate))}</span>
               <span className={`dashboard__status dashboard__status--${rsvp.status.toLowerCase()}`}>
                 {rsvp.status.replace("_", " ").toLowerCase()}
               </span>

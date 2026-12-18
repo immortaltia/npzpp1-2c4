@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client";
 import { EventItem } from "../types";
@@ -48,6 +48,7 @@ export function EventForm() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState("");
+  const originalStart = useRef("");
 
   useEffect(() => {
     if (!id) return;
@@ -56,11 +57,13 @@ export function EventForm() {
     api
       .get<EventItem>(`/events/${id}`)
       .then((event) => {
+        const localStart = toLocalInput(event.startDate);
+        originalStart.current = localStart;
         setForm({
           title: event.title,
           description: event.description,
           category: event.category,
-          startDate: toLocalInput(event.startDate),
+          startDate: localStart,
           location: event.location,
           isOnline: event.isOnline,
           onlineUrl: event.onlineUrl ?? "",
@@ -94,8 +97,20 @@ export function EventForm() {
         throw new Error("Enter a valid date and time");
       }
 
+      const startChanged = !isEdit || form.startDate !== originalStart.current;
+      if (startChanged && startDate.getTime() <= Date.now()) {
+        throw new Error("Start date must be in the future");
+      }
+
       const onlineUrl = form.onlineUrl.trim();
       const coverImage = form.coverImage.trim();
+      const location = form.location.trim();
+      if (form.isOnline && !onlineUrl) {
+        throw new Error("Enter the link to your online event");
+      }
+      if (!form.isOnline && !location) {
+        throw new Error("Enter the event location");
+      }
       if (onlineUrl && !isHttpUrl(onlineUrl)) {
         throw new Error("Online link must start with http:// or https://");
       }
@@ -108,9 +123,9 @@ export function EventForm() {
         description: form.description,
         category: form.category,
         startDate: startDate.toISOString(),
-        location: form.location,
+        location: form.isOnline ? "" : location,
         isOnline: form.isOnline,
-        onlineUrl: onlineUrl || undefined,
+        onlineUrl: form.isOnline ? onlineUrl : undefined,
         coverImage: coverImage || undefined,
         tags: form.tags
           .split(",")
@@ -223,6 +238,7 @@ export function EventForm() {
               value={form.onlineUrl}
               onChange={(e) => update("onlineUrl", e.target.value)}
               placeholder="https://"
+              required
             />
           </div>
         ) : (

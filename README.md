@@ -49,13 +49,14 @@ backend/
       events.ts           CRUD, rsvp, attendees, reviews
       users.ts            current user's events and rsvps
     utils/searchText.ts   search text normalisation and startup backfill
+    utils/eventRules.ts   start date and online/offline consistency rules
 
 frontend/
   src/
     App.tsx               routes
     api/client.ts          fetch wrapper with auth header
     context/AuthContext.tsx
-    components/            Header, EventCard, Pagination, ProtectedRoute
+    components/            Header (responsive menu), EventCard, CoverImage, Pagination, ProtectedRoute
     hooks/useDebouncedValue.ts
     pages/
       Home.tsx             listing + filters + pagination
@@ -63,6 +64,7 @@ frontend/
       EventForm.tsx        create/edit event
       Dashboard.tsx        "my events" / "my rsvps"
       Login.tsx, Register.tsx
+    utils/                 date formatting (single locale), url checks
     types/index.ts
 ```
 
@@ -159,9 +161,9 @@ JSON in, JSON out. "Protected" = needs `Authorization: Bearer <token>`.
 
 **GET /api/events/:id** — public, single event with organizer info. `404` if not found.
 
-**POST /api/events** (protected) — creates an event owned by the caller. Body: `title, description, startDate, location, isOnline, category, tags[]` (coverImage/onlineUrl optional).
+**POST /api/events** (protected) — creates an event owned by the caller. Body: `title, description, startDate, location, isOnline, category, tags[]` (coverImage/onlineUrl optional). `startDate` must be in the future. Online events (`isOnline: true`) require `onlineUrl` and are stored with an empty location; offline events require a non-blank `location` and are stored without `onlineUrl`. Violations give `400`.
 
-**PUT /api/events/:id** (protected) — partial update, organizer only. `403` if you're not the organizer, `404` if the event doesn't exist.
+**PUT /api/events/:id** (protected) — partial update, organizer only. `403` if you're not the organizer, `404` if the event doesn't exist. A changed `startDate` must be in the future (an unchanged one, compared to the minute, is accepted so past events stay editable). When `isOnline`, `location` or `onlineUrl` is sent, the merged result must satisfy the same online/offline rules as on creation.
 
 **DELETE /api/events/:id** (protected) — organizer only, also deletes the event's rsvps and reviews. `204` on success.
 

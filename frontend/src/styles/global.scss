@@ -38,7 +38,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid $marigold;
+  outline: 3px solid $forest;
   outline-offset: 2px;
 }
 
@@ -58,6 +58,7 @@ button {
   padding: 12px 22px;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.12s ease;
 
@@ -102,7 +103,7 @@ button {
   margin-bottom: 18px;
 
   label {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: $forest-dark;
   }
@@ -112,8 +113,9 @@ button {
   select {
     font-family: $font-body;
     font-size: 15px;
+    min-height: 44px;
     padding: 11px 13px;
-    border: 1.5px solid $line;
+    border: 1.5px solid $line-strong;
     border-radius: $radius;
     background: $paper-raised;
     color: $ink;

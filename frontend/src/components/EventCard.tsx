@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { EventItem } from "../types";
+import { formatDay, formatMonth, formatTime } from "../utils/date";
+import { CoverImage } from "./CoverImage";
 import "./EventCard.scss";
 
 interface Props {
@@ -8,12 +10,9 @@ interface Props {
 
 export function EventCard({ event }: Props) {
   const date = new Date(event.startDate);
-  const day = date.toLocaleDateString("en-US", { day: "2-digit" });
-  const month = date.toLocaleDateString("en-US", { month: "short" });
-  const time = date.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const day = formatDay(date);
+  const month = formatMonth(date);
+  const time = formatTime(date);
 
   return (
     <Link to={`/events/${event.id}`} className="event-card">
@@ -34,6 +33,7 @@ export function EventCard({ event }: Props) {
           <span>by {event.organizer.name}</span>
         </div>
       </div>
+      <CoverImage src={event.coverImage} className="event-card__cover" />
     </Link>
   );
 }

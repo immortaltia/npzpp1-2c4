@@ -4,6 +4,8 @@ import { api, ApiError, getErrorMessage } from "../api/client";
 import { isHttpUrl } from "../utils/url";
 import { useAuth } from "../context/AuthContext";
 import { Attendee, EventItem, Review, Rsvp, RsvpStatus } from "../types";
+import { CoverImage } from "../components/CoverImage";
+import { formatLongDate, formatTime } from "../utils/date";
 import "./EventDetail.scss";
 
 const STATUS_LABELS: Record<RsvpStatus, string> = {
@@ -172,17 +174,7 @@ export function EventDetail() {
           <span className="event-detail__category">{event.category}</span>
           <h1>{event.title}</h1>
           <p className="event-detail__meta">
-            {date.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}{" "}
-            ·{" "}
-            {date.toLocaleTimeString("en-US", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+            {formatLongDate(date)} · {formatTime(date)}
           </p>
           <p className="event-detail__meta">
             {event.isOnline ? "Online event" : event.location}
@@ -201,6 +193,8 @@ export function EventDetail() {
           </div>
         )}
       </div>
+
+      <CoverImage src={event.coverImage} className="event-detail__cover" />
 
       {tags.length > 0 && (
         <div className="event-detail__tags">

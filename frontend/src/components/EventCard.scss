@@ -30,7 +30,7 @@
 
   &__month {
     font-family: $font-mono;
-    font-size: 12px;
+    font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     opacity: 0.85;
@@ -45,8 +45,8 @@
 
   &__time {
     font-family: $font-mono;
-    font-size: 11px;
-    opacity: 0.85;
+    font-size: 13px;
+    opacity: 0.9;
     margin-top: 4px;
   }
 
@@ -54,6 +54,14 @@
     width: 0;
     border-left: 2px dashed $line;
     position: relative;
+  }
+
+  &__cover {
+    width: 120px;
+    flex-shrink: 0;
+    object-fit: cover;
+    align-self: stretch;
+    border-left: 1.5px solid $line;
   }
 
   &__body {
@@ -66,7 +74,7 @@
 
   &__category {
     font-family: $font-mono;
-    font-size: 11px;
+    font-size: 13px;
     color: $red-dark;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -87,8 +95,14 @@
     margin-top: auto;
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: 14px;
     color: $muted;
     padding-top: 8px;
+  }
+}
+
+@media (max-width: $bp-mobile) {
+  .event-card__cover {
+    width: 88px;
   }
 }
