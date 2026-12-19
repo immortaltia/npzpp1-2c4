@@ -56,7 +56,7 @@ export function Home() {
       .then((data) => {
         if (cancelled) return;
         if (data.totalPages > 0 && data.page > data.totalPages) {
-          setPage(data.totalPages);
+          setPageState({ key: filterKey, page: data.totalPages });
           return;
         }
         setEvents(data.items);
@@ -75,7 +75,7 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, filterKey]);
 
   function goToPage(next: number) {
     setPage(next);

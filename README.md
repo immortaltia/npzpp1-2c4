@@ -65,6 +65,8 @@ frontend/
       Dashboard.tsx        "my events" / "my rsvps"
       Login.tsx, Register.tsx
     utils/                 date formatting (single locale), url checks
+    __tests__/             component, page, hook, API client and routing tests
+    test/                  test setup, auth mock, data factories, router render helper
     types/index.ts
 ```
 
@@ -111,8 +113,30 @@ Tests (Vitest + Supertest, separate SQLite database `backend/prisma/test.db`, cr
 cd backend
 npx prisma generate
 npm test
-npm run test:coverage
+npm run test:coverage   # fails below 70% statements
 ```
+
+Frontend tests (Vitest + React Testing Library + jsdom, API mocked, no server needed):
+
+```bash
+cd frontend
+npm test
+npm run test:coverage   # fails below 80% statements, branches, functions and lines
+```
+
+Linting and type checks (ESLint 9 with typescript-eslint; the same steps run in CI on every push to `main` and on pull requests, see `.github/workflows/ci.yml`):
+
+```bash
+cd backend
+npm run lint
+npm run typecheck   # src and tests
+
+cd ../frontend
+npm run lint
+npm run build   # includes tsc -b, which also type-checks the tests
+```
+
+The CI also runs `npm audit --omit=dev --audit-level=high` for both projects as a non-blocking step, so findings are reported without failing the build.
 
 Build for production:
 

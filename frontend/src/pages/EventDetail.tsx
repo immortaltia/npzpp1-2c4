@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, getErrorMessage } from "../api/client";
 import { isHttpUrl } from "../utils/url";
@@ -36,12 +36,7 @@ export function EventDetail() {
   const [reviewError, setReviewError] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!id) return;
-    load();
-  }, [id, user]);
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -68,7 +63,12 @@ export function EventDetail() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [id, user]);
+
+  useEffect(() => {
+    if (!id) return;
+    load();
+  }, [id, load]);
 
   async function handleRsvp(status: RsvpStatus) {
     if (!user) {

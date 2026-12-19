@@ -11,7 +11,7 @@ import { Dashboard } from "./pages/Dashboard";
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <Header />
         <Routes>

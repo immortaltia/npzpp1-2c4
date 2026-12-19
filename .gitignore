@@ -9,3 +9,5 @@ backend/prisma/dev.db
 backend/prisma/test.db
 backend/prisma/test.db-journal
 backend/coverage
+frontend/tsconfig.tsbuildinfo
+frontend/coverage

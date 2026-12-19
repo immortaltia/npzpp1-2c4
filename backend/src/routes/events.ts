@@ -60,7 +60,7 @@ router.get("/", asyncHandler(async (req, res) => {
   }
   const { search, category, from, to, mode, page, limit } = parsedQuery.data;
 
-  const where: any = {};
+  const where: Prisma.EventWhereInput = {};
 
   const searchTerm = search ? normalizeSearchTerm(search) : "";
   if (searchTerm) {
