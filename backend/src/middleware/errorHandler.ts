@@ -1,8 +1,9 @@
 import { NextFunction, Request, Response } from "express";
+import { logger } from "../utils/logger";
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ) {
@@ -21,6 +22,12 @@ export function errorHandler(
       .json({ error: status === 413 ? "Request body is too large" : "Invalid request" });
   }
 
-  console.error(err);
+  const error = err instanceof Error ? err : new Error(String(err));
+  logger.error(error.message, {
+    stack: error.stack,
+    method: req.method,
+    url: req.originalUrl,
+    ip: req.ip,
+  });
   res.status(500).json({ error: "Internal server error" });
 }

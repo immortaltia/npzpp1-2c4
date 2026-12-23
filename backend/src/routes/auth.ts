@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../db";
 import { JWT_SECRET, requireAuth } from "../middleware/auth";
-import { loginLimiter, registerLimiter } from "../middleware/rateLimit";
+import { loginLimiter, registerLimiter, sessionLimiter } from "../middleware/rateLimit";
 import { asyncHandler } from "../utils/asyncHandler";
 
 const router = Router();
@@ -74,7 +74,7 @@ router.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   });
 }));
 
-router.get("/me", requireAuth, asyncHandler(async (req, res) => {
+router.get("/me", sessionLimiter, requireAuth, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.auth!.userId },
   });

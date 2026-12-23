@@ -37,6 +37,39 @@ describe("event rule helpers", () => {
   });
 });
 
+describe("resolveEventMode and isInPast (AAA)", () => {
+  it("accepts an offline event and trims the location", () => {
+    const input = { isOnline: false, location: " Lviv ", onlineUrl: ONLINE_URL };
+
+    const result = resolveEventMode(input);
+
+    expect(result).toEqual({
+      ok: true,
+      value: { isOnline: false, location: "Lviv", onlineUrl: null },
+    });
+  });
+
+  it("rejects an online event without a link", () => {
+    const input = { isOnline: true, location: "Lviv" };
+
+    const result = resolveEventMode(input);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Online events require an online link",
+    });
+  });
+
+  it("treats a date equal to now as the past (boundary)", () => {
+    const now = 2000;
+    const date = new Date(2000);
+
+    const result = isInPast(date, now);
+
+    expect(result).toBe(true);
+  });
+});
+
 describe("POST /api/events rules", () => {
   it("rejects a start date in the past", async () => {
     const { token } = await createUser();

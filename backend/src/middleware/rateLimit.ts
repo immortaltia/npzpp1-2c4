@@ -22,3 +22,12 @@ export const registerLimiter = rateLimit({
   skip,
   message,
 });
+
+export const sessionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skip,
+  message,
+});
